@@ -1,0 +1,41 @@
+{
+  "name": "thinking-viewer",
+  "version": "1.3.0",
+  "description": "Antigravity plugin for inspecting real model thinking chains, tool calls, global rules switching, PreInvocation hooks, and a zero-base-prompt Pure Mode multi-topic chat workspace.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "keywords": [
+    "antigravity",
+    "mcp",
+    "mcp-app",
+    "thinking-chain",
+    "gemini",
+    "ollama",
+    "roleplay"
+  ],
+  "scripts": {
+    "build:ui": "vite build",
+    "build:mcp": "esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.mjs",
+    "build:hook": "esbuild src/hook.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/hook.mjs",
+    "build:server": "npm run build:mcp && npm run build:hook",
+    "build": "npm run build:ui && npm run build:server",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "vite-plugin-singlefile": "^2.2.0"
+  }
+}

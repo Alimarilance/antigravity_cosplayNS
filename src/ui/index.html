@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>思考链查看器 · Thinking Viewer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div class="topbar-row">
+          <div class="brand">
+            <span class="brand-dot"></span>
+            <span class="brand-title">思考链查看器</span>
+            <div class="segmented">
+              <button id="tab-viewer-btn" class="seg-btn active" type="button">思考链 &amp; 规则</button>
+              <button id="tab-pure-btn" class="seg-btn" type="button">纯净模式</button>
+            </div>
+            <span id="status-pill" class="pill pill-muted">就绪</span>
+          </div>
+
+          <div id="viewer-top-actions" class="topbar-actions">
+            <div class="segmented" title="切换插件 rules/AGENTS.md 生成规则（对新轮次生效）">
+              <button id="lang-zh-btn" class="seg-btn active" type="button">规则:中文</button>
+              <button id="lang-en-btn" class="seg-btn" type="button">规则:EN</button>
+            </div>
+            <label class="toggle-chip" title="每 3 秒自动刷新当前会话日志">
+              <input id="auto-refresh-chk" type="checkbox" />
+              <span>自动刷新</span>
+            </label>
+            <button id="refresh-btn" class="btn" type="button">刷新</button>
+            <button id="copy-md-btn" class="btn" type="button">复制 Markdown</button>
+          </div>
+        </div>
+
+        <div id="viewer-controls-wrap" class="viewer-controls-wrap">
+          <div class="topbar-row controls-row">
+            <div class="conv-picker">
+              <input
+                id="conv-search-input"
+                class="input"
+                type="search"
+                placeholder="搜索会话标题或 ID..."
+              />
+              <select id="conv-select" class="select" aria-label="选择会话"></select>
+            </div>
+            <div class="thought-filter">
+              <input
+                id="thought-search-input"
+                class="input"
+                type="search"
+                placeholder="过滤思考内容 / 工具名..."
+              />
+            </div>
+          </div>
+
+          <div class="topbar-row rules-quick-row">
+            <div class="rules-quick-left">
+              <span class="quick-label">全局规则:</span>
+              <span id="active-rules-badge" class="pill pill-accent">检测中…</span>
+            </div>
+            <div class="rules-quick-right">
+              <select id="quick-rule-select" class="select select-compact" aria-label="快速切换全局规则"></select>
+              <button id="quick-switch-btn" class="btn btn-primary" type="button" title="启用选中规则为 .md，并将其余 .md 重命名为 .txt">
+                设为唯一启用
+              </button>
+              <button id="manage-rules-btn" class="btn" type="button">管理规则</button>
+            </div>
+          </div>
+
+          <div class="topbar-row rules-quick-row">
+            <div class="rules-quick-left">
+              <label class="toggle-chip" title="主界面轻量提示；受宿主框架检查限制，完全不脱戏请使用「纯净模式」">
+                <input id="roleplay-lock-chk" type="checkbox" />
+                <span>主界面角色锁 (Hook)</span>
+              </label>
+              <span id="roleplay-lock-pill" class="pill">未开启</span>
+              <span class="quick-hint">受宿主框架限制，完全防脱戏请用「纯净模式」</span>
+            </div>
+            <div class="rules-quick-right">
+              <select id="roleplay-rule-select" class="select select-compact" aria-label="选择角色锁目标规则"></select>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div id="alert-banner" class="alert-banner hidden"></div>
+
+      <!-- Tab 1: Thinking Chain & Rules Viewer -->
+      <main id="viewer-pane" class="content">
+        <section id="rules-drawer" class="drawer hidden">
+          <div class="drawer-static-head">
+            <span>全局规则管理（~/.gemini/config/rules/，仅 .md 会被自动加载，.txt 为停用）</span>
+            <div class="drawer-head-actions">
+              <button id="new-rule-toggle-btn" class="btn" type="button">+ 新建规则</button>
+              <button id="rules-close-btn" class="btn" type="button">收起</button>
+            </div>
+          </div>
+
+          <div id="new-rule-form" class="new-rule-form hidden">
+            <div class="new-rule-row">
+              <input id="new-rule-name" class="input" type="text" placeholder="文件名，如 system_b.txt 或 system_b.md" />
+              <button id="new-rule-save-btn" class="btn btn-primary" type="button">创建并保存</button>
+            </div>
+            <textarea id="new-rule-content" class="textarea" rows="4" placeholder="输入系统提示词 / 规则 Markdown 内容..."></textarea>
+          </div>
+
+          <div id="rules-list" class="rules-list"></div>
+        </section>
+
+        <section id="summary-bar" class="summary-bar hidden"></section>
+
+        <section id="prompts-drawer" class="drawer hidden">
+          <button id="prompts-toggle-btn" class="drawer-header" type="button" aria-expanded="false">
+            <span class="drawer-title">
+              注入的系统提示词与规则
+              <span id="prompts-count" class="pill">0</span>
+            </span>
+            <span id="prompts-chevron" class="chevron">展开 ▾</span>
+          </button>
+          <div id="prompts-body" class="drawer-body hidden"></div>
+        </section>
+
+        <section id="timeline" class="timeline">
+          <div class="empty-state">正在连接思考链数据源…</div>
+        </section>
+      </main>
+
+      <!-- Tab 2: Pure Mode (Verity-style multi-topic zero-base-prompt workspace) -->
+      <section id="pure-pane" class="pure-pane hidden">
+        <div class="pure-workspace">
+          <!-- Left Topics Sidebar -->
+          <aside id="pure-sidebar" class="pure-sidebar">
+            <div class="pure-sidebar-head">
+              <button id="pure-new-topic-btn" class="btn btn-primary pure-new-btn" type="button">+ 新话题</button>
+              <button id="pure-sidebar-close-btn" class="btn" type="button" title="收起话题栏">◀</button>
+            </div>
+            <div class="pure-sidebar-filter">
+              <input
+                id="pure-topic-search"
+                class="input"
+                type="search"
+                placeholder="搜索话题..."
+              />
+              <label class="pure-archived-toggle">
+                <input id="pure-show-archived-chk" type="checkbox" />
+                <span>显示已归档</span>
+              </label>
+            </div>
+            <div id="pure-topic-list" class="pure-topic-list"></div>
+          </aside>
+
+          <!-- Main Topic Chat Area -->
+          <div class="pure-main-col">
+            <div class="pure-toolbar">
+              <div class="pure-toolbar-group">
+                <button id="pure-sidebar-open-btn" class="btn hidden" type="button" title="展开话题栏">☰ 话题</button>
+                <span id="pure-active-topic-title" class="pure-topic-heading">新话题</span>
+                <span class="quick-label">人设:</span>
+                <select id="pure-rule-select" class="select select-compact"></select>
+              </div>
+              <div class="pure-toolbar-group">
+                <button id="pure-cfg-toggle-btn" class="btn" type="button">连接与 Prompt 设置</button>
+                <button id="pure-preview-toggle-btn" class="btn" type="button">查看 System Prompt</button>
+                <button id="pure-clear-btn" class="btn" type="button">清空当前消息</button>
+              </div>
+            </div>
+
+            <div id="pure-cfg-drawer" class="drawer pure-drawer hidden">
+              <div class="settings-grid">
+                <div class="field-group">
+                  <label class="field">
+                    <span>模型接口类型</span>
+                    <select id="pure-provider-select" class="select">
+                      <option value="ollama">本地 Ollama（免费离线）</option>
+                      <option value="openai_compat">OpenAI 兼容接口</option>
+                      <option value="gemini">Google Gemini API</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>代理设置（auto 自动走系统代理 / none 直连）</span>
+                    <input id="pure-proxy-input" class="input" type="text" placeholder="auto 或 http://127.0.0.1:7890" />
+                  </label>
+                  <label class="field">
+                    <span>温度 (Temperature)</span>
+                    <input id="pure-temp-input" class="input" type="number" step="0.1" min="0" max="2" value="0.9" />
+                  </label>
+                </div>
+                <div id="pure-proxy-hint" class="quick-label"></div>
+
+                <div class="field-group">
+                  <label class="field">
+                    <span>思考强度（Gemini thinkingLevel / reasoning_effort / Ollama think）</span>
+                    <select id="pure-thinking-effort" class="select">
+                      <option value="auto">默认自动 (auto · 开启思考并按接口默认深度)</option>
+                      <option value="low">低强度 (LOW · 更快，减少长考/防过度审查)</option>
+                      <option value="medium">中强度 (MEDIUM · 均衡推理)</option>
+                      <option value="high">高强度 (HIGH · 最深思考)</option>
+                      <option value="off">关闭/隐藏思考 (off)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>自定义思考 Token 上限（可选，如 2048；留空则按上方档位）</span>
+                    <input id="pure-thinking-budget" class="input" type="number" min="0" max="65536" step="256" placeholder="留空按档位（仅 Gemini 支持精细预算）" />
+                  </label>
+                </div>
+
+                <div class="field-group">
+                  <label class="toggle-chip" title="自动附加全局 rules/*.md（例如 gemini-hydrogen.md），同时保持零 Antigravity 编码底座提示词">
+                    <input id="pure-include-md-chk" type="checkbox" checked />
+                    <span>附加启用的全局 .md 规则（如 gemini-hydrogen.md）</span>
+                  </label>
+                  <label class="toggle-chip" title="通过尾部情境提示锁定角色连续性（不影响本地保存的聊天原文），防止因「停止扮演」「帮我查消息」「写代码」等语句跳出人设">
+                    <input id="pure-strict-lock-chk" type="checkbox" checked />
+                    <span>永久锁定角色（防停止扮演/任务请求出戏）</span>
+                  </label>
+                </div>
+
+                <div id="pure-ollama-fields" class="field-group">
+                  <label class="field">
+                    <span>Ollama URL</span>
+                    <input id="pure-ollama-url" class="input" type="text" placeholder="http://localhost:11434" />
+                  </label>
+                  <label class="field">
+                    <span>Ollama 模型</span>
+                    <input id="pure-ollama-model" class="input" type="text" placeholder="qwen2.5:14b" />
+                  </label>
+                </div>
+
+                <div id="pure-openai-fields" class="field-group hidden">
+                  <label class="field">
+                    <span>Base URL</span>
+                    <input id="pure-openai-url" class="input" type="text" placeholder="https://api.openai.com/v1" />
+                  </label>
+                  <label class="field">
+                    <span>模型名</span>
+                    <input id="pure-openai-model" class="input" type="text" placeholder="gpt-4o-mini" />
+                  </label>
+                  <label class="field">
+                    <span>API Key</span>
+                    <input id="pure-openai-key" class="input" type="password" placeholder="sk-..." />
+                  </label>
+                </div>
+
+                <div id="pure-gemini-fields" class="field-group hidden">
+                  <label class="field">
+                    <span>Gemini 模型 ID（如 gemini-2.5-flash / gemini-4-hydrogen）</span>
+                    <input id="pure-gemini-model" class="input" type="text" list="pure-models-datalist" placeholder="gemini-2.5-flash" />
+                  </label>
+                  <label class="field">
+                    <span>Gemini API Key</span>
+                    <input id="pure-gemini-key" class="input" type="password" placeholder="AIza..." />
+                  </label>
+                </div>
+
+                <datalist id="pure-models-datalist"></datalist>
+                <div id="pure-fetched-models-wrap" class="field hidden">
+                  <span>已获取的可用模型（选择后自动填入）</span>
+                  <select id="pure-fetched-models-select" class="select"></select>
+                </div>
+
+                <div id="pure-custom-prompt-wrap" class="field hidden">
+                  <span>自定义人设 System Prompt（选择「自定义」时生效）</span>
+                  <textarea id="pure-custom-prompt" class="textarea" rows="4" placeholder="输入自定义角色设定..."></textarea>
+                </div>
+
+                <div class="settings-actions">
+                  <button id="pure-fetch-models-btn" class="btn" type="button">保存并获取可用模型</button>
+                  <button id="pure-save-cfg-btn" class="btn btn-primary" type="button">保存配置</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="pure-prompt-preview" class="drawer pure-drawer hidden">
+              <div class="drawer-static-head">
+                <span>当前话题实际发送的唯一 System Prompt（零 Antigravity 底座提示词）</span>
+              </div>
+              <pre id="pure-prompt-preview-pre" class="preview-pre"></pre>
+            </div>
+
+            <div id="pure-messages" class="pure-messages">
+              <div class="empty-state">已进入纯净模式：请在左侧新建或选择话题，直接开始零底座对话。</div>
+            </div>
+
+            <div class="pure-composer">
+              <textarea
+                id="pure-input"
+                class="textarea pure-input"
+                rows="2"
+                placeholder="以纯净模式发送消息（Enter 发送，Shift+Enter 换行）..."
+              ></textarea>
+              <button id="pure-send-btn" class="btn btn-primary pure-send-btn" type="button">发送</button>
+            </div>
+          </div>
+
+          <!-- Right Split Pane (opened via Split menu item) -->
+          <div id="pure-split-col" class="pure-split-col hidden">
+            <div class="pure-toolbar">
+              <div class="pure-toolbar-group">
+                <span class="pill pill-accent">分屏对照</span>
+                <span id="pure-split-title" class="pure-topic-heading">未选择</span>
+                <span id="pure-split-rule-pill" class="pill"></span>
+              </div>
+              <div class="pure-toolbar-group">
+                <button id="pure-split-close-btn" class="btn" type="button">关闭分屏</button>
+              </div>
+            </div>
+            <div id="pure-split-messages" class="pure-messages"></div>
+            <div class="pure-composer">
+              <textarea
+                id="pure-split-input"
+                class="textarea pure-input"
+                rows="2"
+                placeholder="在分屏话题中发送消息（Enter 发送）..."
+              ></textarea>
+              <button id="pure-split-send-btn" class="btn btn-primary pure-send-btn" type="button">发送</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="pure-topic-menu" class="context-menu hidden" role="menu"></div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

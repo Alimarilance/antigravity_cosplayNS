@@ -1,0 +1,9 @@
+{
+  "name": "thinking-viewer",
+  "description": "查看每次会话的模型真实思考链、工具调用与注入的系统提示词，并默认开启中文思考（可切换英文）。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开当前会话的思考链查看器",
+    "查看最近几次会话的思考链和注入提示词"
+  ]
+}

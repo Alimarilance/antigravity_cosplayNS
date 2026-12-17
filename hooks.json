@@ -1,0 +1,11 @@
+{
+  "roleplay-override": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./dist/hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
