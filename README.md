@@ -1,11 +1,9 @@
-# Thinking Viewer (`thinking-viewer`)
+# Cosplay (`thinking-viewer`)
 
 Antigravity 插件，集成了**本地思考链审计**、**全局规则快速切换**、**`PreInvocation` Hook 角色锁**，以及可脱离编程底座运行的**多话题「纯净模式」对话工作台**（支持直连 Gemini API、OpenAI 兼容接口与本地 Ollama）。
 
 > 仓库已包含预编译的 `dist/` 产物（`index.html`、`server.mjs`、`hook.mjs`），下载后只需安装运行时依赖即可启用；同时也包含完整 TypeScript 源码与 Vite / esbuild 构建配置，支持随时二次开发与编译。
 
-> [!CAUTION]
-> **重要免责声明（使用前必读）**
 > 本项目仅为**纯本地开源工具**（BYOK / 自备密钥与自备提示词），不提供、不内置亦不代理任何 AI 模型服务或 API Key；全部请求均由用户在本地直接发往其自主配置的模型端点。  
 > 用户应对自身加载的 `.md` / `.txt` 规则、提示词及上游模型返回内容承担全部法律、合规与平台条款责任，**严禁用于任何涉及未成年人（< 18 岁）、现实侵害、恶意攻击、违禁品或侵犯他人隐私/知识产权的场景**。详情请参阅完整 [免责声明 (`DISCLAIMER.md`)](./DISCLAIMER.md)。
 
